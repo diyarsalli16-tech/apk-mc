@@ -3,18 +3,17 @@ package com.civikkus.launcher;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.Environment;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.*;
 import android.text.InputType;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.SharedPreferences;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -25,220 +24,257 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private LinearLayout root;
-    private LinearLayout navBar;
     private LinearLayout content;
-    private TextView title;
-    private TextView subtitle;
-    private EditText usernameInput;
+    private LinearLayout bottomNav;
+    private TextView topTitle;
+    private TextView topSub;
+    private TextView profileName;
     private Spinner versionSpinner;
     private Spinner loaderSpinner;
-    private String mode = "home";
+    private SharedPreferences prefs;
 
-    private final int BG = Color.rgb(7, 16, 20);
-    private final int PANEL = Color.rgb(13, 28, 32);
-    private final int PANEL2 = Color.rgb(20, 42, 45);
-    private final int ACCENT = Color.rgb(109, 255, 95);
-    private final int TEXT = Color.rgb(238, 255, 238);
-    private final int MUTED = Color.rgb(149, 177, 165);
+    private final int BG = Color.rgb(7, 14, 13);
+    private final int PANEL = Color.rgb(13, 25, 24);
+    private final int PANEL2 = Color.rgb(18, 36, 33);
+    private final int PANEL3 = Color.rgb(27, 49, 43);
+    private final int ACCENT = Color.rgb(86, 244, 95);
+    private final int ACCENT2 = Color.rgb(38, 200, 89);
+    private final int TEXT = Color.rgb(238, 255, 239);
+    private final int MUTED = Color.rgb(142, 171, 157);
+    private final int WARN = Color.rgb(255, 201, 92);
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        buildMain();
-        showHome();
+        prefs = getSharedPreferences("civik", MODE_PRIVATE);
+        buildShell();
+        showLaunch();
     }
 
-    private void buildMain() {
+    private void buildShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(14), dp(14), dp(10));
+        root.setPadding(dp(12), dp(10), dp(12), dp(8));
         setContentView(root);
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(14), dp(10), dp(14), dp(10));
-        top.setBackground(round(PANEL, dp(18), Color.rgb(35, 70, 60), 2));
-        root.addView(top, new LinearLayout.LayoutParams(-1, dp(78)));
+        top.setBackground(grad(PANEL, PANEL2, dp(20), Color.rgb(38, 72, 58), 2));
+        root.addView(top, new LinearLayout.LayoutParams(-1, dp(86)));
+
+        TextView logo = tv("C", 24, true, Color.BLACK);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(grad(ACCENT, Color.rgb(180,255,100), dp(18), ACCENT, 1));
+        top.addView(logo, new LinearLayout.LayoutParams(dp(54), dp(54)));
 
         LinearLayout titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
+        titleBox.setPadding(dp(12), 0, 0, 0);
         top.addView(titleBox, new LinearLayout.LayoutParams(0, -1, 1));
 
-        title = tv("Civik Client", 23, true, TEXT);
-        subtitle = tv("Android launcher arayüzü", 12, false, MUTED);
-        titleBox.addView(title);
-        titleBox.addView(subtitle);
+        topTitle = tv("Civik Client", 23, true, TEXT);
+        topSub = tv("Mojo-style mobile launcher", 12, false, MUTED);
+        titleBox.addView(topTitle);
+        titleBox.addView(topSub);
 
-        TextView avatar = tv("C", 18, true, Color.BLACK);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(round(ACCENT, dp(14), ACCENT, 1));
-        top.addView(avatar, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        profileName = tv(prefs.getString("username", "Oyuncu"), 13, true, ACCENT);
+        profileName.setGravity(Gravity.CENTER);
+        profileName.setPadding(dp(10), dp(6), dp(10), dp(6));
+        profileName.setBackground(round(Color.rgb(10, 18, 18), dp(14), Color.rgb(45, 95, 65), 2));
+        top.addView(profileName, new LinearLayout.LayoutParams(dp(96), dp(42)));
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, dp(12), 0, dp(12));
+        content.setPadding(0, dp(10), 0, dp(10));
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        navBar = new LinearLayout(this);
-        navBar.setOrientation(LinearLayout.HORIZONTAL);
-        navBar.setGravity(Gravity.CENTER);
-        navBar.setPadding(dp(6), dp(6), dp(6), dp(6));
-        navBar.setBackground(round(PANEL, dp(20), Color.rgb(35, 70, 60), 2));
-        root.addView(navBar, new LinearLayout.LayoutParams(-1, dp(74)));
+        bottomNav = new LinearLayout(this);
+        bottomNav.setOrientation(LinearLayout.HORIZONTAL);
+        bottomNav.setGravity(Gravity.CENTER);
+        bottomNav.setPadding(dp(5), dp(5), dp(5), dp(5));
+        bottomNav.setBackground(round(PANEL, dp(22), Color.rgb(38, 72, 58), 2));
+        root.addView(bottomNav, new LinearLayout.LayoutParams(-1, dp(74)));
 
-        addNav("Home", () -> showHome());
-        addNav("Mods", () -> showBrowser("mod"));
-        addNav("Packs", () -> showBrowser("modpack"));
-        addNav("Local", () -> showLocal());
-        addNav("Settings", () -> showSettings());
+        nav("Play", () -> showLaunch());
+        nav("Mods", () -> showBrowser("mod"));
+        nav("Packs", () -> showBrowser("modpack"));
+        nav("Files", () -> showFiles());
+        nav("Set", () -> showSettings());
     }
 
-    private void addNav(String text, Runnable action) {
-        TextView btn = tv(text, 12, true, TEXT);
-        btn.setGravity(Gravity.CENTER);
-        btn.setBackground(round(Color.rgb(18, 38, 42), dp(16), Color.TRANSPARENT, 0));
-        btn.setOnClickListener(v -> action.run());
+    private void nav(String text, Runnable run) {
+        TextView b = tv(text, 12, true, TEXT);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(round(Color.rgb(17, 33, 31), dp(17), Color.TRANSPARENT, 0));
+        b.setOnClickListener(v -> run.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
         lp.setMargins(dp(3), 0, dp(3), 0);
-        navBar.addView(btn, lp);
+        bottomNav.addView(b, lp);
     }
 
-    private void clear(String t, String s) {
-        title.setText(t);
-        subtitle.setText(s);
+    private void clear(String title, String sub) {
+        topTitle.setText(title);
+        topSub.setText(sub);
         content.removeAllViews();
     }
 
-    private void showHome() {
-        mode = "home";
-        clear("Civik Client", "Mojolauncher tarzı Android UI");
+    private void showLaunch() {
+        clear("Launcher", "Sürüm seç, loader seç, modlarını yönet");
+
         ScrollView sv = new ScrollView(this);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout box = vertical();
         sv.addView(box);
         content.addView(sv, new LinearLayout.LayoutParams(-1, -1));
 
         LinearLayout hero = panel();
-        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
-        box.addView(hero, new LinearLayout.LayoutParams(-1, dp(190)));
-        TextView h1 = tv("Civik Client Android", 28, true, ACCENT);
-        TextView h2 = tv("Mod arama, modpack arama, local mod klasörü ve mobil launcher arayüzü.", 14, false, TEXT);
-        h2.setPadding(0, dp(10), 0, 0);
-        hero.addView(h1);
-        hero.addView(h2);
+        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
+        box.addView(hero, lp(-1, dp(220), 0, 0, 0, dp(10)));
 
-        addHomeCard(box, "Mods Browser", "Modrinth üzerinden mod arar ve .jar dosyasını indirir.");
-        addHomeCard(box, "Modpacks", ".mrpack modpack dosyalarını indirir.");
-        addHomeCard(box, "Local Mods", "Android veri klasöründeki modları listeler.");
-        addHomeCard(box, "Not", "Bu APK arayüz ve mod yönetimidir. Android'de Minecraft Java başlatmak için özel runtime gerekir.");
+        TextView small = tv("READY TO PLAY", 11, true, ACCENT);
+        TextView big = tv("Minecraft Java Mobile UI", 28, true, TEXT);
+        TextView desc = tv("Bu ekran Mojolauncher tarzı mobil launcher arayüzüdür. Mod indirme ve dosya yönetimi çalışır.", 13, false, MUTED);
+        desc.setPadding(0, dp(8), 0, dp(12));
+        hero.addView(small);
+        hero.addView(big);
+        hero.addView(desc);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        hero.addView(row, new LinearLayout.LayoutParams(-1, dp(56)));
+
+        versionSpinner = spinner(new String[]{"1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.18.2", "Any"});
+        loaderSpinner = spinner(new String[]{"Forge", "Fabric", "NeoForge", "Quilt", "Any"});
+        row.addView(versionSpinner, new LinearLayout.LayoutParams(0, -1, 1));
+        row.addView(space(dp(8), 1));
+        row.addView(loaderSpinner, new LinearLayout.LayoutParams(0, -1, 1));
+
+        Button play = button("PLAY");
+        box.addView(play, lp(-1, dp(64), 0, 0, 0, dp(10)));
+        play.setOnClickListener(v -> {
+            Toast.makeText(this, "Android Java runtime bağlı değil. Mods/Packs sistemi çalışır.", Toast.LENGTH_LONG).show();
+        });
+
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        box.addView(stats, lp(-1, dp(92), 0, 0, 0, dp(10)));
+        stats.addView(statCard("Mods", countFiles("mods", ".jar") + "", "indirilen .jar"), new LinearLayout.LayoutParams(0, -1, 1));
+        stats.addView(space(dp(8), 1));
+        stats.addView(statCard("Packs", countFiles("modpacks", ".mrpack") + "", "indirilen .mrpack"), new LinearLayout.LayoutParams(0, -1, 1));
+
+        addMini(box, "Mod desteği", "Mods sekmesinden Modrinth üzerinden .jar indirir.");
+        addMini(box, "Modpack desteği", "Packs sekmesinden .mrpack indirir.");
+        addMini(box, "Dosya klasörü", "Files sekmesinde indirilen dosyaları görebilirsin.");
     }
 
-    private void addHomeCard(LinearLayout parent, String a, String b) {
+    private View statCard(String name, String value, String sub) {
         LinearLayout p = panel();
-        p.setPadding(dp(16), dp(16), dp(16), dp(16));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(10), 0, 0);
-        parent.addView(p, lp);
-        p.addView(tv(a, 18, true, TEXT));
-        TextView d = tv(b, 13, false, MUTED);
+        p.setPadding(dp(14), dp(10), dp(14), dp(10));
+        p.addView(tv(name, 12, true, MUTED));
+        p.addView(tv(value, 24, true, ACCENT));
+        p.addView(tv(sub, 10, false, MUTED));
+        return p;
+    }
+
+    private void addMini(LinearLayout parent, String a, String b) {
+        LinearLayout p = panel();
+        p.setPadding(dp(14), dp(14), dp(14), dp(14));
+        parent.addView(p, lp(-1, -2, 0, 0, 0, dp(8)));
+        p.addView(tv(a, 17, true, TEXT));
+        TextView d = tv(b, 12, false, MUTED);
         d.setPadding(0, dp(5), 0, 0);
         p.addView(d);
     }
 
     private void showBrowser(String kind) {
-        mode = kind;
-        clear(kind.equals("mod") ? "Mods" : "Modpacks", "Modrinth API · API key yok");
+        clear(kind.equals("mod") ? "Mods Browser" : "Modpacks", "Modrinth üzerinden indir");
 
-        LinearLayout filters = new LinearLayout(this);
-        filters.setOrientation(LinearLayout.VERTICAL);
-        filters.setPadding(0, 0, 0, dp(8));
-        content.addView(filters, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout filters = panel();
+        filters.setPadding(dp(12), dp(12), dp(12), dp(12));
+        content.addView(filters, lp(-1, -2, 0, 0, 0, dp(10)));
 
-        EditText search = new EditText(this);
-        search.setHint(kind.equals("mod") ? "jei, create, sodium..." : "better mc, cobblemon...");
-        search.setTextColor(TEXT);
-        search.setHintTextColor(MUTED);
-        search.setSingleLine(true);
-        search.setInputType(InputType.TYPE_CLASS_TEXT);
-        search.setBackground(round(PANEL, dp(14), Color.rgb(35, 70, 60), 2));
-        search.setPadding(dp(14), 0, dp(14), 0);
+        EditText search = input(kind.equals("mod") ? "jei, create, sodium..." : "better mc, cobblemon...");
         filters.addView(search, new LinearLayout.LayoutParams(-1, dp(52)));
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(8), 0, 0);
-        filters.addView(row);
+        filters.addView(row, new LinearLayout.LayoutParams(-1, dp(60)));
 
         versionSpinner = spinner(new String[]{"1.21.4","1.21.1","1.20.1","1.19.2","1.18.2","Any"});
         loaderSpinner = spinner(new String[]{"Forge","Fabric","NeoForge","Quilt","Any"});
-        row.addView(versionSpinner, new LinearLayout.LayoutParams(0, dp(52), 1));
-        Space sp = new Space(this);
-        row.addView(sp, new LinearLayout.LayoutParams(dp(8), 1));
-        row.addView(loaderSpinner, new LinearLayout.LayoutParams(0, dp(52), 1));
+        row.addView(versionSpinner, new LinearLayout.LayoutParams(0, -1, 1));
+        row.addView(space(dp(8), 1));
+        row.addView(loaderSpinner, new LinearLayout.LayoutParams(0, -1, 1));
 
         Button go = button("SEARCH");
-        filters.addView(go, new LinearLayout.LayoutParams(-1, dp(52)));
+        filters.addView(go, new LinearLayout.LayoutParams(-1, dp(54)));
 
         ScrollView scroll = new ScrollView(this);
-        LinearLayout results = new LinearLayout(this);
-        results.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout results = vertical();
         scroll.addView(results);
         content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         go.setOnClickListener(v -> {
             results.removeAllViews();
-            TextView loading = tv("Aranıyor...", 14, true, MUTED);
-            results.addView(loading);
+            results.addView(message("Aranıyor..."));
             new Thread(() -> {
                 try {
                     ArrayList<Project> list = searchModrinth(kind, search.getText().toString());
                     runOnUiThread(() -> {
                         results.removeAllViews();
-                        if (list.isEmpty()) results.addView(tv("Sonuç yok.", 14, true, MUTED));
-                        for (Project p : list) addProjectCard(results, p);
+                        if (list.isEmpty()) results.addView(message("Sonuç yok."));
+                        for (Project p : list) projectCard(results, p);
                     });
                 } catch (Exception e) {
                     runOnUiThread(() -> {
                         results.removeAllViews();
-                        results.addView(tv("Hata: " + e.getMessage(), 13, false, Color.rgb(255,120,120)));
+                        results.addView(error("Bağlantı hatası: " + e.getMessage()));
                     });
                 }
             }).start();
         });
-
         go.performClick();
     }
 
-    private void addProjectCard(LinearLayout parent, Project p) {
+    private void projectCard(LinearLayout parent, Project p) {
         LinearLayout card = panel();
         card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, 0, 0, dp(10));
-        parent.addView(card, lp);
+        parent.addView(card, lp(-1, -2, 0, 0, 0, dp(10)));
 
-        TextView name = tv(p.title, 18, true, TEXT);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        card.addView(top);
+
+        TextView icon = tv(abbr(p.title), 18, true, Color.BLACK);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(round(ACCENT, dp(16), ACCENT, 1));
+        top.addView(icon, new LinearLayout.LayoutParams(dp(50), dp(50)));
+
+        LinearLayout info = vertical();
+        info.setPadding(dp(10), 0, 0, 0);
+        top.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        info.addView(tv(p.title, 17, true, TEXT));
+        info.addView(tv(p.kind.equals("modpack") ? "Modpack" : "Mod", 11, true, ACCENT));
+
         TextView desc = tv(p.desc, 12, false, MUTED);
-        desc.setPadding(0, dp(6), 0, dp(8));
-        card.addView(name);
+        desc.setPadding(0, dp(10), 0, dp(10));
         card.addView(desc);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        card.addView(row);
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        card.addView(btns, new LinearLayout.LayoutParams(-1, dp(50)));
 
         Button install = button(p.kind.equals("modpack") ? "INSTALL PACK" : "INSTALL MOD");
-        Button page = button("PAGE");
-        row.addView(install, new LinearLayout.LayoutParams(0, dp(48), 1));
-        Space s = new Space(this);
-        row.addView(s, new LinearLayout.LayoutParams(dp(8), 1));
-        row.addView(page, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button page = darkButton("PAGE");
+        btns.addView(install, new LinearLayout.LayoutParams(0, -1, 1));
+        btns.addView(space(dp(8), 1));
+        btns.addView(page, new LinearLayout.LayoutParams(0, -1, 1));
 
         page.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(p.url)));
-            } catch(Exception ignored) {}
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(p.url))); } catch(Exception ignored) {}
         });
 
         install.setOnClickListener(v -> {
@@ -270,14 +306,13 @@ public class MainActivity extends Activity {
         if (!loader.equals("any")) facets += ",[\"categories:" + loader + "\"]";
         facets += "]";
 
-        String url = "https://api.modrinth.com/v2/search?limit=25&index=downloads&query=" +
+        String url = "https://api.modrinth.com/v2/search?limit=30&index=downloads&query=" +
                 URLEncoder.encode(q, "UTF-8") + "&facets=" + URLEncoder.encode(facets, "UTF-8");
 
-        String txt = http(url);
-        JSONObject obj = new JSONObject(txt);
+        JSONObject obj = new JSONObject(http(url));
         JSONArray hits = obj.getJSONArray("hits");
         ArrayList<Project> out = new ArrayList<>();
-        for (int i=0;i<hits.length();i++) {
+        for (int i = 0; i < hits.length(); i++) {
             JSONObject h = hits.getJSONObject(i);
             Project p = new Project();
             p.id = h.optString("project_id");
@@ -302,21 +337,84 @@ public class MainActivity extends Activity {
         JSONArray arr = new JSONArray(http(url));
         String want = p.kind.equals("modpack") ? ".mrpack" : ".jar";
 
-        for (int i=0;i<arr.length();i++) {
+        for (int i = 0; i < arr.length(); i++) {
             JSONArray files = arr.getJSONObject(i).getJSONArray("files");
-            for (int j=0;j<files.length();j++) {
+            for (int j = 0; j < files.length(); j++) {
                 JSONObject f = files.getJSONObject(j);
                 String name = f.optString("filename");
                 if (name.toLowerCase().endsWith(want)) {
-                    String dl = f.optString("url");
                     File dir = p.kind.equals("modpack") ? getDir("modpacks") : getDir("mods");
                     File out = new File(dir, name);
-                    download(dl, out);
-                    return "İndirildi: " + out.getAbsolutePath();
+                    download(f.optString("url"), out);
+                    return "İndirildi: " + out.getName();
                 }
             }
         }
-        throw new RuntimeException("Uygun dosya bulunamadı.");
+        throw new RuntimeException("Uygun dosya bulunamadı. Filtreyi Any yapıp tekrar dene.");
+    }
+
+    private void showFiles() {
+        clear("Files", "İndirilen mod ve modpack dosyaları");
+
+        Button refresh = button("REFRESH FILES");
+        content.addView(refresh, lp(-1, dp(54), 0, 0, 0, dp(10)));
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = vertical();
+        sv.addView(list);
+        content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        refresh.setOnClickListener(v -> {
+            list.removeAllViews();
+            fileSection(list, "Mods", getDir("mods"), ".jar");
+            fileSection(list, "Modpacks", getDir("modpacks"), ".mrpack");
+        });
+        refresh.performClick();
+    }
+
+    private void fileSection(LinearLayout list, String title, File dir, String suffix) {
+        list.addView(tv(title, 20, true, ACCENT));
+        File[] files = dir.listFiles();
+        int count = 0;
+        if (files != null) {
+            for (File f : files) {
+                if (f.getName().toLowerCase().endsWith(suffix)) {
+                    count++;
+                    LinearLayout card = panel();
+                    card.setPadding(dp(14), dp(12), dp(14), dp(12));
+                    list.addView(card, lp(-1, -2, 0, dp(6), 0, dp(8)));
+                    card.addView(tv(f.getName(), 13, true, TEXT));
+                    card.addView(tv((f.length() / 1024) + " KB", 11, false, MUTED));
+                }
+            }
+        }
+        if (count == 0) list.addView(message("Henüz " + title.toLowerCase() + " yok."));
+    }
+
+    private void showSettings() {
+        clear("Settings", "Profil ve bilgi");
+
+        LinearLayout p = panel();
+        p.setPadding(dp(16), dp(16), dp(16), dp(16));
+        content.addView(p, lp(-1, -2, 0, 0, 0, dp(10)));
+
+        p.addView(tv("Oyuncu adı", 13, true, TEXT));
+        EditText name = input("Oyuncu adın");
+        name.setText(prefs.getString("username", "Oyuncu"));
+        p.addView(name, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        Button save = button("SAVE");
+        p.addView(save, new LinearLayout.LayoutParams(-1, dp(54)));
+        save.setOnClickListener(v -> {
+            String n = name.getText().toString().trim();
+            if (n.length() == 0) n = "Oyuncu";
+            prefs.edit().putString("username", n).apply();
+            profileName.setText(n);
+            Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
+        });
+
+        addMini(content, "Runtime notu", "Bu APK mod yönetimi ve launcher arayüzüdür. Java Minecraft başlatmak için Pojav/Mojo tarzı runtime gerekir.");
+        addMini(content, "Dosya yolu", getExternalFilesDir(null).getAbsolutePath() + "/.civvikkus");
     }
 
     private File getDir(String name) {
@@ -325,70 +423,31 @@ public class MainActivity extends Activity {
         return base;
     }
 
-    private void showLocal() {
-        clear("Local Mods", "Android mod klasörü");
-        File mods = getDir("mods");
-        TextView path = tv("Mods klasörü:\n" + mods.getAbsolutePath(), 12, false, MUTED);
-        content.addView(path);
-
-        Button refresh = button("REFRESH");
-        content.addView(refresh, new LinearLayout.LayoutParams(-1, dp(52)));
-
-        ScrollView sv = new ScrollView(this);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(list);
-        content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        refresh.setOnClickListener(v -> {
-            list.removeAllViews();
-            File[] files = mods.listFiles();
-            if (files == null || files.length == 0) {
-                list.addView(tv("Henüz mod yok.", 14, true, MUTED));
-                return;
-            }
-            for (File f : files) {
-                if (f.getName().endsWith(".jar") || f.getName().endsWith(".mrpack")) {
-                    LinearLayout card = panel();
-                    card.setPadding(dp(14), dp(14), dp(14), dp(14));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                    lp.setMargins(0, 0, 0, dp(8));
-                    list.addView(card, lp);
-                    card.addView(tv(f.getName(), 14, true, TEXT));
-                    card.addView(tv((f.length()/1024) + " KB", 11, false, MUTED));
-                }
-            }
-        });
-        refresh.performClick();
-    }
-
-    private void showSettings() {
-        clear("Settings", "Launcher ayarları");
-        LinearLayout p = panel();
-        p.setPadding(dp(16), dp(16), dp(16), dp(16));
-        content.addView(p, new LinearLayout.LayoutParams(-1, -2));
-
-        p.addView(tv("Oyuncu adı", 13, true, TEXT));
-        usernameInput = new EditText(this);
-        usernameInput.setHint("Oyuncu adın");
-        usernameInput.setTextColor(TEXT);
-        usernameInput.setHintTextColor(MUTED);
-        usernameInput.setSingleLine(true);
-        usernameInput.setBackground(round(PANEL2, dp(14), Color.rgb(35,70,60), 2));
-        usernameInput.setPadding(dp(14), 0, dp(14), 0);
-        p.addView(usernameInput, new LinearLayout.LayoutParams(-1, dp(54)));
-
-        TextView note = tv("Not: Bu Android sürüm arayüz ve mod yönetimi içindir. Minecraft Java'yı mobilde başlatmak için özel runtime gerekir.", 12, false, MUTED);
-        note.setPadding(0, dp(12), 0, 0);
-        p.addView(note);
+    private int countFiles(String folder, String suffix) {
+        File[] files = getDir(folder).listFiles();
+        int c = 0;
+        if (files != null) for (File f : files) if (f.getName().toLowerCase().endsWith(suffix)) c++;
+        return c;
     }
 
     private Spinner spinner(String[] arr) {
         Spinner sp = new Spinner(this);
         ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, arr);
         sp.setAdapter(ad);
-        sp.setBackground(round(PANEL, dp(14), Color.rgb(35,70,60), 2));
+        sp.setBackground(round(PANEL3, dp(14), Color.rgb(43, 88, 66), 2));
         return sp;
+    }
+
+    private EditText input(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(MUTED);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT);
+        e.setBackground(round(PANEL3, dp(14), Color.rgb(43, 88, 66), 2));
+        e.setPadding(dp(14), 0, dp(14), 0);
+        return e;
     }
 
     private Button button(String text) {
@@ -396,15 +455,42 @@ public class MainActivity extends Activity {
         b.setText(text);
         b.setTextColor(Color.BLACK);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackground(round(ACCENT, dp(14), ACCENT, 0));
+        b.setBackground(grad(ACCENT, Color.rgb(180, 255, 100), dp(16), ACCENT, 1));
+        return b;
+    }
+
+    private Button darkButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextColor(TEXT);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setBackground(round(PANEL3, dp(16), Color.rgb(43, 88, 66), 2));
         return b;
     }
 
     private LinearLayout panel() {
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackground(round(PANEL, dp(18), Color.rgb(35, 70, 60), 2));
+        LinearLayout p = vertical();
+        p.setBackground(grad(PANEL, PANEL2, dp(18), Color.rgb(38, 72, 58), 2));
         return p;
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private TextView message(String s) {
+        TextView t = tv(s, 14, true, MUTED);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(12), dp(18), dp(12), dp(18));
+        return t;
+    }
+
+    private TextView error(String s) {
+        TextView t = tv(s, 13, false, Color.rgb(255, 120, 120));
+        t.setPadding(dp(12), dp(18), dp(12), dp(18));
+        return t;
     }
 
     private TextView tv(String s, int size, boolean bold, int color) {
@@ -416,7 +502,19 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private GradientDrawable round(int color, int rad, int strokeColor, int stroke) {
+    private View space(int w, int h) {
+        Space s = new Space(this);
+        s.setLayoutParams(new LinearLayout.LayoutParams(w, h));
+        return s;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h, int l, int t, int r, int b) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.setMargins(l, t, r, b);
+        return p;
+    }
+
+    private Drawable round(int color, int rad, int strokeColor, int stroke) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(rad);
@@ -424,9 +522,24 @@ public class MainActivity extends Activity {
         return g;
     }
 
+    private Drawable grad(int c1, int c2, int rad, int strokeColor, int stroke) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
+        g.setCornerRadius(rad);
+        if (stroke > 0) g.setStroke(stroke, strokeColor);
+        return g;
+    }
+
+    private String abbr(String name) {
+        if (name == null || name.length() == 0) return "MR";
+        String[] parts = name.replace("[", " ").replace("]", " ").replace(":", " ").split("\\s+");
+        if (parts.length >= 2 && parts[0].length() > 0 && parts[1].length() > 0)
+            return ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+        return name.substring(0, Math.min(2, name.length())).toUpperCase();
+    }
+
     private String http(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent", "CivikClientAndroid/18");
+        c.setRequestProperty("User-Agent", "CivikClientAndroid/22");
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
         InputStream is = c.getInputStream();
@@ -439,7 +552,7 @@ public class MainActivity extends Activity {
 
     private void download(String url, File out) throws Exception {
         HttpURLConnection c = (HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent", "CivikClientAndroid/18");
+        c.setRequestProperty("User-Agent", "CivikClientAndroid/22");
         c.setConnectTimeout(20000);
         c.setReadTimeout(90000);
         InputStream is = c.getInputStream();
