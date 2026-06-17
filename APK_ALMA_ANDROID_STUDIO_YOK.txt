@@ -1,0 +1,28 @@
+Android Studio olmadan APK alma:
+
+1) GitHub'da yeni boş repo aç.
+   Örnek isim: civik-client-android-apk
+
+2) Bu ZIP'in içindeki HER ŞEYİ repo'ya yükle.
+   Dikkat: ZIP dosyasını direkt yükleme, içindeki dosyaları yükle.
+
+3) GitHub repo sayfasında Actions sekmesine gir.
+
+4) Solda Build APK workflow'unu aç.
+
+5) Run workflow butonuna bas.
+   Yoksa dosyaları main branch'e attığın anda otomatik çalışır.
+
+6) İşlem bitince en altta Artifacts kısmında şunu göreceksin:
+   CivikClient-APK
+
+7) Onu indir.
+   İçinden app-debug.apk çıkacak.
+
+8) BlueStacks'a app-debug.apk dosyasını sürükle bırak.
+
+Önemli:
+- Android Studio gerekmez.
+- Bilgisayarında APK build programı gerekmez.
+- GitHub kendi sunucusunda APK çıkarır.
+- BlueStacks ZIP değil APK ister.

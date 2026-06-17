@@ -1,0 +1,17 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.civikkus.launcher'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.civikkus.launcher'
+        minSdk 23
+        targetSdk 35
+        versionCode 181
+        versionName 'V18.1-BlueStacks-Ready'
+    }
+}
+
