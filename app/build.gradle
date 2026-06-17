@@ -10,7 +10,7 @@ android {
         applicationId 'com.civikkus.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 23
-        versionName 'V23-Runtime-Play-Versions'
+        versionCode 24
+        versionName 'V24-AutoVersions'
     }
 }

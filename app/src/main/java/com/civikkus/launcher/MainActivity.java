@@ -53,11 +53,11 @@ public class MainActivity extends Activity {
     }
 
     private void seedDefaults() {
-        if (prefs.getString("versions", "").length() == 0) {
-            prefs.edit()
-                    .putString("versions", "1.21.4,1.21.1,1.20.1,1.19.2,1.18.2")
-                    .putString("runtime_pkg", "net.kdt.pojavlaunch")
-                    .apply();
+        if (prefs.getString("runtime_pkg", "").length() == 0) {
+            prefs.edit().putString("runtime_pkg", "net.kdt.pojavlaunch").apply();
+        }
+        if (prefs.getString("versions_cache", "").length() == 0) {
+            prefs.edit().putString("versions_cache", "1.21.4,1.21.1,1.20.6,1.20.4,1.20.1,1.19.4,1.19.2,1.18.2,1.16.5,1.12.2").apply();
         }
     }
 
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
         hero.addView(tv("READY TO PLAY", 11, true, ACCENT));
         hero.addView(tv("Civik Client Runtime Bridge", 27, true, TEXT));
 
-        TextView desc = tv("PLAY artık seçili runtime uygulamasını açar. Pojav/Mojo kuruluysa onu başlatır. Versions sekmesinden sürüm ekleyebilirsin.", 13, false, MUTED);
+        TextView desc = tv("PLAY seçili runtime uygulamasını açar. Sürümler Mojang’dan otomatik çekilir; elle sürüm yazma yok.", 13, false, MUTED);
         desc.setPadding(0, dp(8), 0, dp(12));
         hero.addView(desc);
 
@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
         stats.addView(statCard("Mods", countFiles("mods", ".jar") + "", "indirilen .jar"), new LinearLayout.LayoutParams(0, -1, 1));
 
         addMini(box, "PLAY ne yapıyor?", "Ayarlar kısmındaki runtime package adını açar. Varsayılan: net.kdt.pojavlaunch");
-        addMini(box, "Sürüm ekleme", "Vers sekmesinden istediğin Minecraft sürümünü listeye ekle/sil.");
+        addMini(box, "Otomatik sürümler", "Vers sekmesi Mojang’dan sürümleri çeker. İnsanlar elle sürüm yazmaz.");
         addMini(box, "Modlar", "Mods/Packs sekmesinden Modrinth üzerinden indir.");
     }
 
@@ -221,28 +221,29 @@ public class MainActivity extends Activity {
     }
 
     private void showVersions() {
-        clear("Versions", "Sürüm ekle / sil");
+        clear("Versions", "Mojang’dan otomatik sürüm çek");
 
         LinearLayout box = vertical();
         content.addView(box, new LinearLayout.LayoutParams(-1, -1));
 
-        LinearLayout addPanel = panel();
-        addPanel.setPadding(dp(14), dp(14), dp(14), dp(14));
-        box.addView(addPanel, lp(-1, -2, 0, 0, 0, dp(10)));
+        LinearLayout top = panel();
+        top.setPadding(dp(14), dp(14), dp(14), dp(14));
+        box.addView(top, lp(-1, -2, 0, 0, 0, dp(10)));
 
-        addPanel.addView(tv("Yeni sürüm ekle", 18, true, TEXT));
-        EditText input = input("Örn: 1.20.1 veya 1.21.4-forge");
-        addPanel.addView(input, new LinearLayout.LayoutParams(-1, dp(54)));
+        top.addView(tv("Sürüm listesi otomatik", 18, true, TEXT));
+        TextView note = tv("Elle sürüm yazma kaldırıldı. Refresh basınca Mojang version_manifest_v2.json üzerinden release sürümleri çekilir.", 12, false, MUTED);
+        note.setPadding(0, dp(6), 0, dp(10));
+        top.addView(note);
 
-        Button add = button("ADD VERSION");
-        addPanel.addView(add, new LinearLayout.LayoutParams(-1, dp(54)));
+        Button refreshOnline = button("REFRESH FROM MOJANG");
+        top.addView(refreshOnline, new LinearLayout.LayoutParams(-1, dp(54)));
 
         ScrollView sv = new ScrollView(this);
         LinearLayout list = vertical();
         sv.addView(list);
         box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        Runnable refresh = () -> {
+        Runnable renderCache = () -> {
             list.removeAllViews();
             String[] arr = getVersionsArray();
             for (String v : arr) {
@@ -257,60 +258,98 @@ public class MainActivity extends Activity {
                 TextView name = tv(v, 16, true, TEXT);
                 row.addView(name, new LinearLayout.LayoutParams(0, dp(48), 1));
 
-                Button del = darkButton("DELETE");
-                row.addView(del, new LinearLayout.LayoutParams(dp(105), dp(48)));
-                del.setOnClickListener(x -> {
-                    removeVersion(v);
-                    showVersions();
+                Button use = darkButton("USE");
+                row.addView(use, new LinearLayout.LayoutParams(dp(105), dp(48)));
+                use.setOnClickListener(x -> {
+                    prefs.edit().putString("selected_version", v).apply();
+                    Toast.makeText(this, "Seçildi: " + v, Toast.LENGTH_SHORT).show();
+                    showLaunch();
                 });
             }
         };
 
-        add.setOnClickListener(v -> {
-            String val = input.getText().toString().trim();
-            if (val.length() == 0) {
-                Toast.makeText(this, "Sürüm adı yaz.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            addVersion(val);
-            input.setText("");
-            showVersions();
+        refreshOnline.setOnClickListener(v -> {
+            list.removeAllViews();
+            list.addView(message("Mojang’dan sürümler çekiliyor..."));
+            new Thread(() -> {
+                try {
+                    String pulled = fetchMinecraftVersions();
+                    prefs.edit().putString("versions_cache", pulled).apply();
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Sürümler güncellendi.", Toast.LENGTH_SHORT).show();
+                        showVersions();
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> {
+                        list.removeAllViews();
+                        list.addView(error("Sürüm çekme hatası: " + e.getMessage()));
+                        TextView fallback = message("Önbellekteki sürümler gösteriliyor.");
+                        list.addView(fallback);
+                        String[] arr = getVersionsArray();
+                        for (String vv : arr) {
+                            LinearLayout card = panel();
+                            card.setPadding(dp(14), dp(12), dp(14), dp(12));
+                            list.addView(card, lp(-1, -2, 0, 0, 0, dp(8)));
+                            card.addView(tv(vv, 16, true, TEXT));
+                        }
+                    });
+                }
+            }).start();
         });
 
-        refresh.run();
+        renderCache.run();
     }
 
     private String[] getVersionsArray() {
-        String raw = prefs.getString("versions", "1.21.4,1.21.1,1.20.1");
+        String raw = prefs.getString("versions_cache", "1.21.4,1.21.1,1.20.6,1.20.4,1.20.1,1.19.4,1.19.2,1.18.2,1.16.5,1.12.2");
         ArrayList<String> out = new ArrayList<>();
         for (String p : raw.split(",")) {
-            String v = p.trim();
+            String v = cleanMcVersion(p);
             if (v.length() > 0 && !out.contains(v)) out.add(v);
         }
         if (out.size() == 0) out.add("1.20.1");
         return out.toArray(new String[0]);
     }
 
-    private void addVersion(String v) {
-        ArrayList<String> list = new ArrayList<>(Arrays.asList(getVersionsArray()));
-        if (!list.contains(v)) list.add(0, v);
-        saveVersions(list);
-    }
-
-    private void removeVersion(String v) {
-        ArrayList<String> list = new ArrayList<>(Arrays.asList(getVersionsArray()));
-        list.remove(v);
-        if (list.size() == 0) list.add("1.20.1");
-        saveVersions(list);
-    }
-
-    private void saveVersions(ArrayList<String> list) {
+    private String fetchMinecraftVersions() throws Exception {
+        String txt = http("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+        JSONObject obj = new JSONObject(txt);
+        JSONArray arr = obj.getJSONArray("versions");
+        ArrayList<String> versions = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject v = arr.getJSONObject(i);
+            if (!"release".equals(v.optString("type"))) continue;
+            String id = cleanMcVersion(v.optString("id"));
+            if (id.length() > 0 && !versions.contains(id)) versions.add(id);
+            if (versions.size() >= 80) break;
+        }
         StringBuilder sb = new StringBuilder();
-        for (String v : list) {
+        for (String v : versions) {
             if (sb.length() > 0) sb.append(",");
             sb.append(v);
         }
-        prefs.edit().putString("versions", sb.toString()).apply();
+        return sb.toString();
+    }
+
+    private String cleanMcVersion(String input) {
+        if (input == null) return "";
+        String s = input.trim().toLowerCase(Locale.ROOT);
+        // Kullanıcı veya eski cache "1.20.3 forge" yazdıysa sadece 1.20.3 alınır.
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+\\.\\d+(?:\\.\\d+)?)").matcher(s);
+        if (m.find()) return m.group(1);
+        return "";
+    }
+
+    private String cleanLoader(String input) {
+        if (input == null) return "any";
+        String s = input.trim().toLowerCase(Locale.ROOT);
+        if (s.contains("forge") && !s.contains("neoforge")) return "forge";
+        if (s.contains("fabric")) return "fabric";
+        if (s.contains("neoforge") || s.contains("neo forge")) return "neoforge";
+        if (s.contains("quilt")) return "quilt";
+        if (s.contains("vanilla")) return "any";
+        if (s.contains("any")) return "any";
+        return s.length() == 0 ? "any" : s;
     }
 
     private void addMini(LinearLayout parent, String a, String b) {
@@ -433,12 +472,27 @@ public class MainActivity extends Activity {
 
     private ArrayList<Project> searchModrinth(String kind, String q) throws Exception {
         String type = kind.equals("modpack") ? "modpack" : "mod";
-        String version = versionSpinner.getSelectedItem().toString();
-        String loader = loaderSpinner.getSelectedItem().toString().toLowerCase();
+        String version = cleanMcVersion(versionSpinner.getSelectedItem().toString());
+        String loader = cleanLoader(loaderSpinner.getSelectedItem().toString());
 
-        String facets = "[[\"project_type:" + type + "\"]";
-        if (!version.equals("Any")) facets += ",[\"versions:" + version + "\"]";
-        if (!loader.equals("any")) facets += ",[\"categories:" + loader + "\"]";
+        ArrayList<Project> first = searchModrinthOnce(type, q, version, loader);
+        if (first.size() > 0) return first;
+
+        // Sonuç yoksa kullanıcıyı köle etmeyelim: önce loader filtresini kaldır.
+        if (!loader.equals("any")) {
+            ArrayList<Project> second = searchModrinthOnce(type, q, version, "any");
+            if (second.size() > 0) return second;
+        }
+
+        // Hâlâ yoksa sürüm filtresini de kaldır.
+        ArrayList<Project> third = searchModrinthOnce(type, q, "", "any");
+        return third;
+    }
+
+    private ArrayList<Project> searchModrinthOnce(String type, String q, String version, String loader) throws Exception {
+        String facets = "[[\\"project_type:" + type + "\\"]";
+        if (version.length() > 0 && !version.equals("any")) facets += ",[\\"versions:" + version + "\\"]";
+        if (loader.length() > 0 && !loader.equals("any")) facets += ",[\\"categories:" + loader + "\\"]";
         facets += "]";
 
         String url = "https://api.modrinth.com/v2/search?limit=30&index=downloads&query=" +
@@ -462,12 +516,12 @@ public class MainActivity extends Activity {
     }
 
     private String downloadProject(Project p) throws Exception {
-        String version = versionSpinner.getSelectedItem().toString();
-        String loader = loaderSpinner.getSelectedItem().toString().toLowerCase();
+        String version = cleanMcVersion(versionSpinner.getSelectedItem().toString());
+        String loader = cleanLoader(loaderSpinner.getSelectedItem().toString());
 
         String url = "https://api.modrinth.com/v2/project/" + URLEncoder.encode(p.id, "UTF-8") + "/version?";
-        if (!version.equals("Any")) url += "game_versions=" + URLEncoder.encode("[\"" + version + "\"]", "UTF-8") + "&";
-        if (!loader.equals("any")) url += "loaders=" + URLEncoder.encode("[\"" + loader + "\"]", "UTF-8");
+        if (version.length() > 0 && !version.equals("any")) url += "game_versions=" + URLEncoder.encode("[\"" + version + "\"]", "UTF-8") + "&";
+        if (loader.length() > 0 && !loader.equals("any")) url += "loaders=" + URLEncoder.encode("[\"" + loader + "\"]", "UTF-8");
 
         JSONArray arr = new JSONArray(http(url));
         String want = p.kind.equals("modpack") ? ".mrpack" : ".jar";

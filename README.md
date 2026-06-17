@@ -1,16 +1,16 @@
 # apk-mc
 
-Civik Client Android V23.
+Civik Client Android V24.
 
-## V23 değişiklikleri
+## V24 değişiklikleri
 
-- PLAY artık süs değil: ayarlardaki runtime package adını açar.
-- Varsayılan runtime package: `net.kdt.pojavlaunch`
-- Versions sekmesi eklendi.
-- Sürüm ekleme / sürüm silme var.
-- Play ekranındaki sürüm listesi eklediğin sürümlerden gelir.
-- Mods/Packs arama listesi de eklediğin sürümleri kullanır.
-- Modrinth üzerinden `.jar` ve `.mrpack` indirme devam eder.
+- Elle sürüm yazma kaldırıldı.
+- Versions sekmesi Mojang resmi version manifest'inden sürümleri otomatik çeker.
+- Play ekranı sürümleri cache/online listeden alır.
+- Mods/Packs araması bozuk "1.20.3 forge" gibi değerleri otomatik temizler.
+- Mod aramada sonuç yoksa önce loader filtresini, sonra sürüm filtresini otomatik gevşetir.
+- İnsanlar sürüm yazmak zorunda kalmaz.
+- PLAY runtime bridge olarak kalır: Pojav/Mojo gibi seçili package açılır.
 
 ## APK alma
 
