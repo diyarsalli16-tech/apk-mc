@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
         stats.addView(statCard("Mods", countFiles("mods", ".jar") + "", "indirilen .jar"), new LinearLayout.LayoutParams(0, -1, 1));
 
         addMini(box, "PLAY ne yapıyor?", "Ayarlar kısmındaki runtime package adını açar. Varsayılan: net.kdt.pojavlaunch");
-        addMini(box, "Otomatik sürümler", "Vers sekmesi Mojang’dan sürümleri çeker. İnsanlar elle sürüm yazmaz.");
+        addMini(box, "Otomatik sürümler", "Vers sekmesi sürümleri otomatik çeker. Kullanıcı elle sürüm yazmaz.");
         addMini(box, "Modlar", "Mods/Packs sekmesinden Modrinth üzerinden indir.");
     }
 
@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
     }
 
     private void showVersions() {
-        clear("Versions", "Mojang’dan otomatik sürüm çek");
+        clear("Versions", "Sürümler otomatik");
 
         LinearLayout box = vertical();
         content.addView(box, new LinearLayout.LayoutParams(-1, -1));
@@ -231,11 +231,11 @@ public class MainActivity extends Activity {
         box.addView(top, lp(-1, -2, 0, 0, 0, dp(10)));
 
         top.addView(tv("Sürüm listesi otomatik", 18, true, TEXT));
-        TextView note = tv("Elle sürüm yazma kaldırıldı. Refresh basınca Mojang version_manifest_v2.json üzerinden release sürümleri çekilir.", 12, false, MUTED);
+        TextView note = tv("Elle sürüm yazma yok. Refresh basınca resmi release sürümleri otomatik çekilir.", 12, false, MUTED);
         note.setPadding(0, dp(6), 0, dp(10));
         top.addView(note);
 
-        Button refreshOnline = button("REFRESH FROM MOJANG");
+        Button refreshOnline = button("REFRESH VERSIONS");
         top.addView(refreshOnline, new LinearLayout.LayoutParams(-1, dp(54)));
 
         ScrollView sv = new ScrollView(this);
@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
 
         refreshOnline.setOnClickListener(v -> {
             list.removeAllViews();
-            list.addView(message("Mojang’dan sürümler çekiliyor..."));
+            list.addView(message("Sürümler çekiliyor..."));
             new Thread(() -> {
                 try {
                     String pulled = fetchMinecraftVersions();
@@ -490,9 +490,9 @@ public class MainActivity extends Activity {
     }
 
     private ArrayList<Project> searchModrinthOnce(String type, String q, String version, String loader) throws Exception {
-        String facets = "[[\\"project_type:" + type + "\\"]";
-        if (version.length() > 0 && !version.equals("any")) facets += ",[\\"versions:" + version + "\\"]";
-        if (loader.length() > 0 && !loader.equals("any")) facets += ",[\\"categories:" + loader + "\\"]";
+        String facets = "[[\"project_type:" + type + "\"]";
+        if (version.length() > 0 && !version.equals("any")) facets += ",[\"versions:" + version + "\"]";
+        if (loader.length() > 0 && !loader.equals("any")) facets += ",[\"categories:" + loader + "\"]";
         facets += "]";
 
         String url = "https://api.modrinth.com/v2/search?limit=30&index=downloads&query=" +
@@ -519,6 +519,21 @@ public class MainActivity extends Activity {
         String version = cleanMcVersion(versionSpinner.getSelectedItem().toString());
         String loader = cleanLoader(loaderSpinner.getSelectedItem().toString());
 
+        String result = tryDownloadProject(p, version, loader);
+        if (result != null) return result;
+
+        if (!loader.equals("any")) {
+            result = tryDownloadProject(p, version, "any");
+            if (result != null) return result;
+        }
+
+        result = tryDownloadProject(p, "", "any");
+        if (result != null) return result;
+
+        throw new RuntimeException("Uygun dosya bulunamadı. Başka sürüm/loader dene.");
+    }
+
+    private String tryDownloadProject(Project p, String version, String loader) throws Exception {
         String url = "https://api.modrinth.com/v2/project/" + URLEncoder.encode(p.id, "UTF-8") + "/version?";
         if (version.length() > 0 && !version.equals("any")) url += "game_versions=" + URLEncoder.encode("[\"" + version + "\"]", "UTF-8") + "&";
         if (loader.length() > 0 && !loader.equals("any")) url += "loaders=" + URLEncoder.encode("[\"" + loader + "\"]", "UTF-8");
@@ -531,7 +546,7 @@ public class MainActivity extends Activity {
             for (int j = 0; j < files.length(); j++) {
                 JSONObject f = files.getJSONObject(j);
                 String name = f.optString("filename");
-                if (name.toLowerCase().endsWith(want)) {
+                if (name.toLowerCase(Locale.ROOT).endsWith(want)) {
                     File dir = p.kind.equals("modpack") ? getDir("modpacks") : getDir("mods");
                     File out = new File(dir, name);
                     download(f.optString("url"), out);
@@ -539,7 +554,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        throw new RuntimeException("Uygun dosya bulunamadı. Filtreyi Any yapıp tekrar dene.");
+        return null;
     }
 
     private void showSettings() {

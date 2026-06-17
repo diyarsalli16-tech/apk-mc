@@ -1,16 +1,16 @@
 # apk-mc
 
-Civik Client Android V24.
+Civik Client Android V25.
 
-## V24 değişiklikleri
+## V25 düzeltmeleri
 
-- Elle sürüm yazma kaldırıldı.
-- Versions sekmesi Mojang resmi version manifest'inden sürümleri otomatik çeker.
-- Play ekranı sürümleri cache/online listeden alır.
-- Mods/Packs araması bozuk "1.20.3 forge" gibi değerleri otomatik temizler.
-- Mod aramada sonuç yoksa önce loader filtresini, sonra sürüm filtresini otomatik gevşetir.
-- İnsanlar sürüm yazmak zorunda kalmaz.
-- PLAY runtime bridge olarak kalır: Pojav/Mojo gibi seçili package açılır.
+- V24 GitHub APK build hatası düzeltildi.
+- Bozuk Java string kaçışları temizlendi.
+- Elle sürüm yazma yok.
+- Versions sekmesi sürümleri otomatik çeker.
+- Mods/Packs aramasında sonuç yoksa otomatik daha geniş arama yapar.
+- İndirme kısmı da önce seçili sürüm/loader, sonra geniş fallback dener.
+- PLAY runtime bridge olarak kalır: Settings'teki package açılır.
 
 ## APK alma
 
