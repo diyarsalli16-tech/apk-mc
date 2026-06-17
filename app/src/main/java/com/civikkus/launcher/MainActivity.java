@@ -14,6 +14,7 @@ import android.text.InputType;
 import android.content.Intent;
 import android.net.Uri;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,17 +39,26 @@ public class MainActivity extends Activity {
     private final int PANEL2 = Color.rgb(18, 36, 33);
     private final int PANEL3 = Color.rgb(27, 49, 43);
     private final int ACCENT = Color.rgb(86, 244, 95);
-    private final int ACCENT2 = Color.rgb(38, 200, 89);
     private final int TEXT = Color.rgb(238, 255, 239);
     private final int MUTED = Color.rgb(142, 171, 157);
-    private final int WARN = Color.rgb(255, 201, 92);
+    private final int RED = Color.rgb(255, 112, 112);
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("civik", MODE_PRIVATE);
+        seedDefaults();
         buildShell();
         showLaunch();
+    }
+
+    private void seedDefaults() {
+        if (prefs.getString("versions", "").length() == 0) {
+            prefs.edit()
+                    .putString("versions", "1.21.4,1.21.1,1.20.1,1.19.2,1.18.2")
+                    .putString("runtime_pkg", "net.kdt.pojavlaunch")
+                    .apply();
+        }
     }
 
     private void buildShell() {
@@ -99,9 +109,9 @@ public class MainActivity extends Activity {
         root.addView(bottomNav, new LinearLayout.LayoutParams(-1, dp(74)));
 
         nav("Play", () -> showLaunch());
+        nav("Vers", () -> showVersions());
         nav("Mods", () -> showBrowser("mod"));
         nav("Packs", () -> showBrowser("modpack"));
-        nav("Files", () -> showFiles());
         nav("Set", () -> showSettings());
     }
 
@@ -122,7 +132,7 @@ public class MainActivity extends Activity {
     }
 
     private void showLaunch() {
-        clear("Launcher", "Sürüm seç, loader seç, modlarını yönet");
+        clear("Launcher", "Sürüm seç, loader seç, PLAY ile runtime aç");
 
         ScrollView sv = new ScrollView(this);
         LinearLayout box = vertical();
@@ -131,42 +141,74 @@ public class MainActivity extends Activity {
 
         LinearLayout hero = panel();
         hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        box.addView(hero, lp(-1, dp(220), 0, 0, 0, dp(10)));
+        box.addView(hero, lp(-1, dp(250), 0, 0, 0, dp(10)));
 
-        TextView small = tv("READY TO PLAY", 11, true, ACCENT);
-        TextView big = tv("Minecraft Java Mobile UI", 28, true, TEXT);
-        TextView desc = tv("Bu ekran Mojolauncher tarzı mobil launcher arayüzüdür. Mod indirme ve dosya yönetimi çalışır.", 13, false, MUTED);
+        hero.addView(tv("READY TO PLAY", 11, true, ACCENT));
+        hero.addView(tv("Civik Client Runtime Bridge", 27, true, TEXT));
+
+        TextView desc = tv("PLAY artık seçili runtime uygulamasını açar. Pojav/Mojo kuruluysa onu başlatır. Versions sekmesinden sürüm ekleyebilirsin.", 13, false, MUTED);
         desc.setPadding(0, dp(8), 0, dp(12));
-        hero.addView(small);
-        hero.addView(big);
         hero.addView(desc);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         hero.addView(row, new LinearLayout.LayoutParams(-1, dp(56)));
 
-        versionSpinner = spinner(new String[]{"1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.18.2", "Any"});
-        loaderSpinner = spinner(new String[]{"Forge", "Fabric", "NeoForge", "Quilt", "Any"});
+        versionSpinner = spinner(getVersionsArray());
+        loaderSpinner = spinner(new String[]{"Forge", "Fabric", "NeoForge", "Quilt", "Vanilla"});
         row.addView(versionSpinner, new LinearLayout.LayoutParams(0, -1, 1));
         row.addView(space(dp(8), 1));
         row.addView(loaderSpinner, new LinearLayout.LayoutParams(0, -1, 1));
 
-        Button play = button("PLAY");
+        Button play = button("PLAY / OPEN RUNTIME");
         box.addView(play, lp(-1, dp(64), 0, 0, 0, dp(10)));
-        play.setOnClickListener(v -> {
-            Toast.makeText(this, "Android Java runtime bağlı değil. Mods/Packs sistemi çalışır.", Toast.LENGTH_LONG).show();
-        });
+        play.setOnClickListener(v -> launchRuntime());
 
         LinearLayout stats = new LinearLayout(this);
         stats.setOrientation(LinearLayout.HORIZONTAL);
         box.addView(stats, lp(-1, dp(92), 0, 0, 0, dp(10)));
-        stats.addView(statCard("Mods", countFiles("mods", ".jar") + "", "indirilen .jar"), new LinearLayout.LayoutParams(0, -1, 1));
+        stats.addView(statCard("Versions", getVersionsArray().length + "", "ekli sürüm"), new LinearLayout.LayoutParams(0, -1, 1));
         stats.addView(space(dp(8), 1));
-        stats.addView(statCard("Packs", countFiles("modpacks", ".mrpack") + "", "indirilen .mrpack"), new LinearLayout.LayoutParams(0, -1, 1));
+        stats.addView(statCard("Mods", countFiles("mods", ".jar") + "", "indirilen .jar"), new LinearLayout.LayoutParams(0, -1, 1));
 
-        addMini(box, "Mod desteği", "Mods sekmesinden Modrinth üzerinden .jar indirir.");
-        addMini(box, "Modpack desteği", "Packs sekmesinden .mrpack indirir.");
-        addMini(box, "Dosya klasörü", "Files sekmesinde indirilen dosyaları görebilirsin.");
+        addMini(box, "PLAY ne yapıyor?", "Ayarlar kısmındaki runtime package adını açar. Varsayılan: net.kdt.pojavlaunch");
+        addMini(box, "Sürüm ekleme", "Vers sekmesinden istediğin Minecraft sürümünü listeye ekle/sil.");
+        addMini(box, "Modlar", "Mods/Packs sekmesinden Modrinth üzerinden indir.");
+    }
+
+    private void launchRuntime() {
+        String pkg = prefs.getString("runtime_pkg", "net.kdt.pojavlaunch").trim();
+        String selectedVersion = versionSpinner != null ? versionSpinner.getSelectedItem().toString() : "";
+        String selectedLoader = loaderSpinner != null ? loaderSpinner.getSelectedItem().toString() : "";
+
+        if (pkg.length() == 0) {
+            Toast.makeText(this, "Önce Settings kısmından runtime package adı gir.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try {
+            PackageManager pm = getPackageManager();
+            Intent launch = pm.getLaunchIntentForPackage(pkg);
+            if (launch == null) {
+                Toast.makeText(this, "Runtime bulunamadı: " + pkg, Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)));
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg))); }
+                    catch (Exception ignored) {}
+                }
+                return;
+            }
+
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            launch.putExtra("civik_version", selectedVersion);
+            launch.putExtra("civik_loader", selectedLoader);
+            launch.putExtra("civik_mods_dir", getDir("mods").getAbsolutePath());
+            startActivity(launch);
+            Toast.makeText(this, "Runtime açılıyor: " + pkg, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Runtime açılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private View statCard(String name, String value, String sub) {
@@ -176,6 +218,99 @@ public class MainActivity extends Activity {
         p.addView(tv(value, 24, true, ACCENT));
         p.addView(tv(sub, 10, false, MUTED));
         return p;
+    }
+
+    private void showVersions() {
+        clear("Versions", "Sürüm ekle / sil");
+
+        LinearLayout box = vertical();
+        content.addView(box, new LinearLayout.LayoutParams(-1, -1));
+
+        LinearLayout addPanel = panel();
+        addPanel.setPadding(dp(14), dp(14), dp(14), dp(14));
+        box.addView(addPanel, lp(-1, -2, 0, 0, 0, dp(10)));
+
+        addPanel.addView(tv("Yeni sürüm ekle", 18, true, TEXT));
+        EditText input = input("Örn: 1.20.1 veya 1.21.4-forge");
+        addPanel.addView(input, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        Button add = button("ADD VERSION");
+        addPanel.addView(add, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = vertical();
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        Runnable refresh = () -> {
+            list.removeAllViews();
+            String[] arr = getVersionsArray();
+            for (String v : arr) {
+                LinearLayout card = panel();
+                card.setPadding(dp(14), dp(12), dp(14), dp(12));
+                list.addView(card, lp(-1, -2, 0, 0, 0, dp(8)));
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                card.addView(row);
+
+                TextView name = tv(v, 16, true, TEXT);
+                row.addView(name, new LinearLayout.LayoutParams(0, dp(48), 1));
+
+                Button del = darkButton("DELETE");
+                row.addView(del, new LinearLayout.LayoutParams(dp(105), dp(48)));
+                del.setOnClickListener(x -> {
+                    removeVersion(v);
+                    showVersions();
+                });
+            }
+        };
+
+        add.setOnClickListener(v -> {
+            String val = input.getText().toString().trim();
+            if (val.length() == 0) {
+                Toast.makeText(this, "Sürüm adı yaz.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            addVersion(val);
+            input.setText("");
+            showVersions();
+        });
+
+        refresh.run();
+    }
+
+    private String[] getVersionsArray() {
+        String raw = prefs.getString("versions", "1.21.4,1.21.1,1.20.1");
+        ArrayList<String> out = new ArrayList<>();
+        for (String p : raw.split(",")) {
+            String v = p.trim();
+            if (v.length() > 0 && !out.contains(v)) out.add(v);
+        }
+        if (out.size() == 0) out.add("1.20.1");
+        return out.toArray(new String[0]);
+    }
+
+    private void addVersion(String v) {
+        ArrayList<String> list = new ArrayList<>(Arrays.asList(getVersionsArray()));
+        if (!list.contains(v)) list.add(0, v);
+        saveVersions(list);
+    }
+
+    private void removeVersion(String v) {
+        ArrayList<String> list = new ArrayList<>(Arrays.asList(getVersionsArray()));
+        list.remove(v);
+        if (list.size() == 0) list.add("1.20.1");
+        saveVersions(list);
+    }
+
+    private void saveVersions(ArrayList<String> list) {
+        StringBuilder sb = new StringBuilder();
+        for (String v : list) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(v);
+        }
+        prefs.edit().putString("versions", sb.toString()).apply();
     }
 
     private void addMini(LinearLayout parent, String a, String b) {
@@ -203,7 +338,7 @@ public class MainActivity extends Activity {
         row.setPadding(0, dp(8), 0, 0);
         filters.addView(row, new LinearLayout.LayoutParams(-1, dp(60)));
 
-        versionSpinner = spinner(new String[]{"1.21.4","1.21.1","1.20.1","1.19.2","1.18.2","Any"});
+        versionSpinner = spinner(getVersionsArray());
         loaderSpinner = spinner(new String[]{"Forge","Fabric","NeoForge","Quilt","Any"});
         row.addView(versionSpinner, new LinearLayout.LayoutParams(0, -1, 1));
         row.addView(space(dp(8), 1));
@@ -353,68 +488,42 @@ public class MainActivity extends Activity {
         throw new RuntimeException("Uygun dosya bulunamadı. Filtreyi Any yapıp tekrar dene.");
     }
 
-    private void showFiles() {
-        clear("Files", "İndirilen mod ve modpack dosyaları");
-
-        Button refresh = button("REFRESH FILES");
-        content.addView(refresh, lp(-1, dp(54), 0, 0, 0, dp(10)));
+    private void showSettings() {
+        clear("Settings", "Runtime ve profil ayarları");
 
         ScrollView sv = new ScrollView(this);
-        LinearLayout list = vertical();
-        sv.addView(list);
-        content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        refresh.setOnClickListener(v -> {
-            list.removeAllViews();
-            fileSection(list, "Mods", getDir("mods"), ".jar");
-            fileSection(list, "Modpacks", getDir("modpacks"), ".mrpack");
-        });
-        refresh.performClick();
-    }
-
-    private void fileSection(LinearLayout list, String title, File dir, String suffix) {
-        list.addView(tv(title, 20, true, ACCENT));
-        File[] files = dir.listFiles();
-        int count = 0;
-        if (files != null) {
-            for (File f : files) {
-                if (f.getName().toLowerCase().endsWith(suffix)) {
-                    count++;
-                    LinearLayout card = panel();
-                    card.setPadding(dp(14), dp(12), dp(14), dp(12));
-                    list.addView(card, lp(-1, -2, 0, dp(6), 0, dp(8)));
-                    card.addView(tv(f.getName(), 13, true, TEXT));
-                    card.addView(tv((f.length() / 1024) + " KB", 11, false, MUTED));
-                }
-            }
-        }
-        if (count == 0) list.addView(message("Henüz " + title.toLowerCase() + " yok."));
-    }
-
-    private void showSettings() {
-        clear("Settings", "Profil ve bilgi");
+        LinearLayout box = vertical();
+        sv.addView(box);
+        content.addView(sv, new LinearLayout.LayoutParams(-1, -1));
 
         LinearLayout p = panel();
         p.setPadding(dp(16), dp(16), dp(16), dp(16));
-        content.addView(p, lp(-1, -2, 0, 0, 0, dp(10)));
+        box.addView(p, lp(-1, -2, 0, 0, 0, dp(10)));
 
         p.addView(tv("Oyuncu adı", 13, true, TEXT));
         EditText name = input("Oyuncu adın");
         name.setText(prefs.getString("username", "Oyuncu"));
         p.addView(name, new LinearLayout.LayoutParams(-1, dp(54)));
 
-        Button save = button("SAVE");
+        p.addView(tv("Runtime package", 13, true, TEXT));
+        EditText pkg = input("net.kdt.pojavlaunch");
+        pkg.setText(prefs.getString("runtime_pkg", "net.kdt.pojavlaunch"));
+        p.addView(pkg, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        Button save = button("SAVE SETTINGS");
         p.addView(save, new LinearLayout.LayoutParams(-1, dp(54)));
         save.setOnClickListener(v -> {
             String n = name.getText().toString().trim();
+            String rp = pkg.getText().toString().trim();
             if (n.length() == 0) n = "Oyuncu";
-            prefs.edit().putString("username", n).apply();
+            if (rp.length() == 0) rp = "net.kdt.pojavlaunch";
+            prefs.edit().putString("username", n).putString("runtime_pkg", rp).apply();
             profileName.setText(n);
             Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
         });
 
-        addMini(content, "Runtime notu", "Bu APK mod yönetimi ve launcher arayüzüdür. Java Minecraft başlatmak için Pojav/Mojo tarzı runtime gerekir.");
-        addMini(content, "Dosya yolu", getExternalFilesDir(null).getAbsolutePath() + "/.civvikkus");
+        addMini(box, "Hazır runtime örnekleri", "PojavLauncher genelde net.kdt.pojavlaunch paket adını kullanır. Mojo/Zalith vb. farklıysa package adını buraya yaz.");
+        addMini(box, "PLAY mantığı", "Buton Minecraft'ı kendi içinde çalıştırmaz; seçili runtime uygulamasını açar ve seçili sürüm/loader bilgisini extra olarak gönderir.");
     }
 
     private File getDir(String name) {
@@ -488,7 +597,7 @@ public class MainActivity extends Activity {
     }
 
     private TextView error(String s) {
-        TextView t = tv(s, 13, false, Color.rgb(255, 120, 120));
+        TextView t = tv(s, 13, false, RED);
         t.setPadding(dp(12), dp(18), dp(12), dp(18));
         return t;
     }
@@ -539,7 +648,7 @@ public class MainActivity extends Activity {
 
     private String http(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent", "CivikClientAndroid/22");
+        c.setRequestProperty("User-Agent", "CivikClientAndroid/23");
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
         InputStream is = c.getInputStream();
@@ -552,7 +661,7 @@ public class MainActivity extends Activity {
 
     private void download(String url, File out) throws Exception {
         HttpURLConnection c = (HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent", "CivikClientAndroid/22");
+        c.setRequestProperty("User-Agent", "CivikClientAndroid/23");
         c.setConnectTimeout(20000);
         c.setReadTimeout(90000);
         InputStream is = c.getInputStream();

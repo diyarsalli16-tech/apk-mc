@@ -1,22 +1,17 @@
 # apk-mc
 
-Civik Client Android V22.
+Civik Client Android V23.
 
-## Özellikler
+## V23 değişiklikleri
 
-- Mojolauncher tarzına daha yakın mobil arayüz
-- Büyük launcher / play ekranı
-- Profil adı kaydetme
-- Sürüm ve loader seçimi
-- Modrinth üzerinden mod arama
-- Modrinth üzerinden modpack arama
-- `.jar` mod indirme
-- `.mrpack` modpack indirme
-- İndirilen dosyaları Files sekmesinde görme
-- BlueStacks uyumlu APK build sistemi
+- PLAY artık süs değil: ayarlardaki runtime package adını açar.
+- Varsayılan runtime package: `net.kdt.pojavlaunch`
+- Versions sekmesi eklendi.
+- Sürüm ekleme / sürüm silme var.
+- Play ekranındaki sürüm listesi eklediğin sürümlerden gelir.
+- Mods/Packs arama listesi de eklediğin sürümleri kullanır.
+- Modrinth üzerinden `.jar` ve `.mrpack` indirme devam eder.
 
 ## APK alma
 
 Actions > Build APK > Run workflow
-
-Sonra Artifacts kısmından `CivikClient-APK` indir.
